@@ -1,59 +1,95 @@
+// server.js
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 
-
+import {
+    limiteGeral,
+    limiteLoginIp,
+    limiteLoginEmail,
+    limiteCadastro,
+} from './src/middleware/limites.js';
 
 import listRouter from './src/routes/api.js';
-import postRouterInput from './src/routes/postInputApi.js'
-import postCriarPrato from './src/routes/postCriarPrato.js'
-import postCadastro from './src/routes/cadastroRouter.js'
-import postLogin from './src/routes/loginRouter.js'
-import getChecarStatusPedido from './src/routes/checarStatusPedidoRouter.js'
-import postEnviarPedido from './src/routes/EnviarPedidoRouter.js'
+import postCadastro from './src/routes/cadastroRouter.js';
+import postLogin from './src/routes/loginRouter.js';
 
-import rateLimit from 'express-rate-limit';
+// --- Pedidos (preço calculado no servidor, exige login) ---
+import pedidosRoutes from './src/routes/pedidosRoutes.js';
 
+// --- DESLIGADAS de propósito ---
+// postCriarPrato: a rota não exige login. Volta na etapa do painel de pratos, protegida.
+// import postCriarPrato from './src/routes/postCriarPrato.js';
+// EnviarPedidoRouter: repetia POST /api/usuario (o cadastro responde antes), nunca era alcançada.
+// postInputApi e checarStatusPedidoRouter (pedidoController antigo): aceitavam o preço vindo do
+// navegador e mostravam pedidos sem login. Substituídos por pedidosRoutes (pedidosController).
+
+// Sem esta chave os tokens não podem ser verificados: melhor não subir do que subir quebrado
+if (!process.env.JWT_SECRET) {
+    console.error('Variável JWT_SECRET não definida. Encerrando.');
+    process.exit(1);
+}
+
+const PORT = process.env.PORT ?? 3000;
 const app = express();
 
-// Configuração do rate limit
-const limiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutos
-  max: 30, // Limite de até 100 requisições por IP dentro de `windowMs`
-  standardHeaders: true, // Retorna os headers `RateLimit-*` na resposta
-  legacyHeaders: false, // Desativa os headers `X-RateLimit-*` antigos
-  message: {
-    error: 'Muitas requisições feitas a partir deste IP, tente novamente mais tarde.'
-  }
-});
+// No Render há um proxy na frente: sem isto o limitador enxerga o IP do proxy, e não o do cliente
+app.set('trust proxy', 1);
 
-// Aplica o limitador em todas as rotas
-app.use(limiter);
-// Usa a porta que o servidor de nuvem nos der, ou 3000 se estiver testando local
-const PORT = process.env.PORT; 
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-// Configurações de CORS globais (Blindadas contra travamento do model-viewer)
+// Só o seu front pode chamar a API pelo navegador.
+// Para liberar outros endereços (ex.: previews da Vercel), defina CORS_ORIGENS separando por vírgula.
+const origensPermitidas = (process.env.CORS_ORIGENS ?? 'https://cardapio-ar-frontend.vercel.app')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean);
+
 app.use(cors({
-  origin: "*",//'https://cardapio-ar-frontend.vercel.app',
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Range'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  credentials: true 
+    origin(origem, callback) {
+        // Sem "origem" = chamadas de servidor ou ferramentas (curl, Postman): permitidas
+        if (!origem || origensPermitidas.includes(origem)) return callback(null, true);
+        return callback(null, false);
+    },
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    maxAge: 600,
 }));
 
-app.use(cookieParser());
-app.use(express.json());
-app.use('/api', listRouter);
-app.use('/api', postRouterInput)
-app.use('/api', postCriarPrato)
-app.use('/api', postCadastro)
-app.use('/api', postLogin)
-app.use('/api', postEnviarPedido)
-app.use('/api', getChecarStatusPedido)
+// Rota de saúde (usada pelo Render e por você) fica antes dos limites
+app.get('/saude', (req, res) => res.json({ ok: true }));
 
-app.listen(PORT, () => {
-  console.log(`🚀 SERVIDOR MVC PROFISSIONAL ATIVO!`);
-  console.log(`Buscando dados em tempo real no PostgreSQL local.`);
-  console.log(`👉 Link de acesso: http://192.168.100.77:3000`);
+app.use(limiteGeral);
+app.use(express.json({ limit: '20kb' }));
+app.use(cookieParser());
+
+// Limites específicos (precisam vir depois do express.json, porque o de login lê o e-mail do corpo)
+app.use('/api/usuario/login', limiteLoginIp, limiteLoginEmail);
+app.post('/api/usuario', limiteCadastro);
+
+app.use('/api', listRouter);
+app.use('/api', postCadastro);
+app.use('/api', postLogin);
+app.use('/api', pedidosRoutes);
+
+app.use((req, res) => {
+    res.status(404).json({ message: 'Rota não encontrada.' });
 });
 
+// Último recurso: nunca devolve detalhes internos ao cliente
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({ message: 'JSON inválido.' });
+    }
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({ message: 'Requisição grande demais.' });
+    }
+    console.error('Erro não tratado:', err);
+    return res.status(500).json({ message: 'Erro interno no servidor.' });
+});
+
+app.listen(PORT, () => {
+    console.log(`Servidor ativo na porta ${PORT}`);
+});
