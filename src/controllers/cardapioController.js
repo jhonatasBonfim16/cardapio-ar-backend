@@ -49,7 +49,7 @@ export const listarPratos = async (req, res) => {
                 `SELECT ${COLUNAS} FROM public.pratos
                   WHERE restaurante_id = $1 AND ativo = true
                   ORDER BY id ASC`,
-                [req.restaurante.id]);
+                [req.restaurante?.id]);
 
         // 30 segundos de cache: muitos clientes viram poucas consultas ao banco
         res.set('Cache-Control', 'public, max-age=30');
