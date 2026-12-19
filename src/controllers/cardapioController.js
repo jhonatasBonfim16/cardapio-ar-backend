@@ -44,7 +44,7 @@ export const listarPratos = async (req, res) => {
                 `SELECT ${COLUNAS} FROM public.pratos
                   WHERE restaurante_id = $1 AND ativo = true AND lower(trim(categoria)) = lower($2)
                   ORDER BY id ASC`,
-                [req.restaurante.id, categoria])
+                [req.restaurante?.id, categoria])
             : await pool.query(
                 `SELECT ${COLUNAS} FROM public.pratos
                   WHERE restaurante_id = $1 AND ativo = true
