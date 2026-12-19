@@ -17,6 +17,7 @@ import postLogin from './src/routes/loginRouter.js';
 
 // --- Pedidos (preço calculado no servidor, exige login) ---
 import pedidosRoutes from './src/routes/pedidosRoutes.js';
+import equipeRoutes from './src/routes/equipeRoutes.js';
 
 // --- DESLIGADAS de propósito ---
 // postCriarPrato: a rota não exige login. Volta na etapa do painel de pratos, protegida.
@@ -53,7 +54,7 @@ app.use(cors({
         return callback(null, false);
     },
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Restaurante'],
     maxAge: 600,
 }));
 
@@ -72,6 +73,7 @@ app.use('/api', listRouter);
 app.use('/api', postCadastro);
 app.use('/api', postLogin);
 app.use('/api', pedidosRoutes);
+app.use('/api', equipeRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ message: 'Rota não encontrada.' });

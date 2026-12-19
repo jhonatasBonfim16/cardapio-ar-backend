@@ -1,53 +1,54 @@
-import pool from '../model/db.js'; // Ajuste o caminho para o seu arquivo do pool
+// src/controllers/loginController.js
+// Login de qualquer pessoa (cliente, equipe, dono) no restaurante do cabeçalho X-Restaurante.
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import pool from '../model/db.js';
+import { bloqueioAtivo } from '../model/regras.js';
+
+// Usado quando o e-mail não existe, para a resposta demorar o mesmo tempo
+// e não revelar quais e-mails têm conta.
+const HASH_FALSO = bcrypt.hashSync('senha-falsa-para-igualar-o-tempo', 10);
 
 const loginUsuario = async (req, res) => {
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    const senha = req.body?.password;
+
+    if (!email || typeof senha !== 'string' || senha.length === 0 || senha.length > 200) {
+        return res.status(400).json({ message: 'E-mail e senha são obrigatórios!' });
+    }
+
     try {
-        const { email, password } = req.body;
+        const { rows } = await pool.query(
+            `SELECT id, nome, email, senha, papel
+               FROM public.clientes
+              WHERE restaurante_id = $1 AND lower(email) = $2`,
+            [req.restaurante.id, email]
+        );
+        const usuario = rows[0];
 
-        // 1. Validação simples de campos
-        if (!email || !password) {
-            return res.status(400).json({ message: 'E-mail e senha são obrigatórios!' });
-        }
-
-        // 2. Buscar o usuário na tabela clientes pelo e-mail
-        const queryBuscar = 'SELECT id, nome, email, senha FROM public.clientes WHERE email = $1;';
-        const resultado = await pool.query(queryBuscar, [email]);
-
-        // Se não encontrar nenhuma linha, o e-mail não existe
-        if (resultado.rows.length === 0) {
+        const senhaCorreta = await bcrypt.compare(senha, usuario ? usuario.senha : HASH_FALSO);
+        if (!usuario || !senhaCorreta) {
             return res.status(401).json({ message: 'E-mail ou senha inválidos!' });
         }
 
-        const usuario = resultado.rows[0];
-
-        // 3. Comparar a senha digitada com a senha criptografada do banco
-        const senhaCorreta = await bcrypt.compare(password, usuario.senha);
-
-        if (!senhaCorreta) {
-            return res.status(401).json({ message: 'E-mail ou senha inválidos!' });
+        if (await bloqueioAtivo(req.restaurante.id, 'conta', usuario.id)) {
+            return res.status(403).json({ message: 'Esta conta está bloqueada.' });
         }
 
-        // 4. Gerar o Token JWT de acesso (expira em 7 dias, por exemplo)
-        // ... (Mantenha os passos 1, 2, 3 e 4 iguais para gerar o token JWT) ...
+        // Cliente fica conectado por mais tempo; equipe e dono, só por um turno.
+        const validade = usuario.papel === 'cliente' ? '7d' : '12h';
         const token = jwt.sign(
-            { id: usuario.id, email: usuario.email },
+            { id: usuario.id, restaurante_id: req.restaurante.id },
             process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            { expiresIn: validade, algorithm: 'HS256' }
         );
 
-        // 6. Enviar o cookie na resposta HTTP e retornar os dados públicos do usuário
         return res.status(200).json({
             message: 'Login realizado com sucesso!',
-            token: token, // <--- Enviando o token explicitamente aqui
-            usuario: {
-                id: usuario.id,
-                nome: usuario.nome,
-                email: usuario.email
-            }
+            token,
+            usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, papel: usuario.papel },
+            restaurante: { slug: req.restaurante.slug, nome: req.restaurante.nome },
         });
-
     } catch (error) {
         console.error('Erro no login:', error);
         return res.status(500).json({ message: 'Erro interno no servidor!' });
@@ -55,4 +56,3 @@ const loginUsuario = async (req, res) => {
 };
 
 export default loginUsuario;
-

@@ -1,45 +1,33 @@
-import pool from '../model/db.js'; // Ajustado para a sua pasta 'model/db.js'
+// src/controllers/cadastroController.js
+// Cadastro do CLIENTE (delivery) no restaurante informado no cabeçalho X-Restaurante.
+// O papel é sempre "cliente": quem escolhe o papel de alguém é o dono, em /api/equipe.
 import bcrypt from 'bcrypt';
+import pool from '../model/db.js';
+import { validarConta, bloqueioAtivo } from '../model/regras.js';
 
 const cadastroUsuario = async (req, res) => {
+    const dados = validarConta(req.body ?? {}, { telefoneObrigatorio: true });
+    if (dados.erro) return res.status(400).json({ message: dados.erro });
+
     try {
-        const { nome, email, password } = req.body;
-
-        // 1. Validação de campos obrigatórios
-        if (!nome || !email || !password) {
-            return res.status(400).json({ message: 'Todos os campos são obrigatórios!' });
+        if (await bloqueioAtivo(req.restaurante.id, 'telefone', dados.telefone)) {
+            return res.status(403).json({ message: 'Não foi possível criar a conta.' });
         }
 
-        // 2. Verificar se o e-mail já existe na tabela clientes
-        const queryVerificarEmail = 'SELECT id FROM public.clientes WHERE email = \$1;';
-        const resultadoBusca = await pool.query(queryVerificarEmail, [email]);
+        const senhaCriptografada = await bcrypt.hash(dados.password, 10);
+        const { rows } = await pool.query(
+            `INSERT INTO public.clientes (restaurante_id, nome, email, senha, telefone, papel)
+             VALUES ($1, $2, $3, $4, $5, 'cliente')
+             RETURNING id, nome, email`,
+            [req.restaurante.id, dados.nome, dados.email, senhaCriptografada, dados.telefone]
+        );
 
-        if (resultadoBusca.rows.length > 0) {
-            return res.status(400).json({ message: 'Este e-mail já está cadastrado!' });
-        }
-
-        // 3. Criptografar a senha com o bcrypt antes de salvar
-        const saltos = 10;
-        const senhaCriptografada = await bcrypt.hash(password, saltos);
-
-        // 4. Inserir o novo cliente na tabela do banco de dados
-        const queryInserir = `
-            INSERT INTO public.clientes (nome, email, senha) 
-            VALUES ($1, $2, $3) 
-            RETURNING id, nome, email;
-        `;
-        
-        const resultadoInsercao = await pool.query(queryInserir, [nome, email, senhaCriptografada]);
-        const novoUsuario = resultadoInsercao.rows[0];
-
-        // 5. Retornar resposta de sucesso 201 (Created) com os dados públicos do cliente
-        return res.status(201).json({
-            message: 'Usuário cadastrado com sucesso!',
-            usuario: novoUsuario
-        });
-
+        return res.status(201).json({ message: 'Usuário cadastrado com sucesso!', usuario: rows[0] });
     } catch (error) {
-        console.error('❌ ERRO DETALHADO NO CADASTRO:', error);
+        if (error.code === '23505') { // índice único: restaurante + e-mail
+            return res.status(409).json({ message: 'Este e-mail já está cadastrado!' });
+        }
+        console.error('Erro no cadastro:', error);
         return res.status(500).json({ message: 'Erro interno no servidor ao realizar cadastro!' });
     }
 };
