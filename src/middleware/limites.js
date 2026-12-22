@@ -55,6 +55,41 @@ export const limitePedidos = rateLimit({
     message: aviso('Você fez pedidos demais em pouco tempo. Aguarde um pouco.'),
 });
 
+// Cliente na mesa (sem login): teto por IP folgado (o Wi-Fi do restaurante é um IP só)...
+export const limiteMesaIp = rateLimit({
+    ...base,
+    windowMs: 10 * 60 * 1000,
+    max: 300,
+    message: aviso('Muitos pedidos vindos desta rede. Aguarde um pouco.'),
+});
+
+// ...e um limite por aparelho (o código que o navegador envia)
+export const limiteMesaAparelho = rateLimit({
+    ...base,
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    keyGenerator: (req) => String(req.body?.dispositivoId ?? 'sem-aparelho').slice(0, 64),
+    message: aviso('Muitos pedidos deste aparelho. Aguarde um pouco.'),
+});
+
+// Acompanhar o pedido da mesa (consulta a cada poucos segundos), por aparelho
+export const limiteStatusMesa = rateLimit({
+    ...base,
+    windowMs: 60 * 1000,
+    max: 60,
+    keyGenerator: (req) => String(req.query?.d ?? 'sem-aparelho').slice(0, 64),
+    message: aviso('Muitas consultas. Aguarde um instante.'),
+});
+
+// Telas da equipe (atualizam sozinhas a cada poucos segundos), por pessoa logada
+export const limitePainel = rateLimit({
+    ...base,
+    windowMs: 60 * 1000,
+    max: 240,
+    keyGenerator: idDoUsuario,
+    message: aviso('Muitas atualizações. Aguarde um instante.'),
+});
+
 // Consulta de status (o front consulta a cada poucos segundos): por cliente logado
 export const limiteStatus = rateLimit({
     ...base,

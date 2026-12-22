@@ -18,6 +18,7 @@ import postLogin from './src/routes/loginRouter.js';
 // --- Pedidos (preço calculado no servidor, exige login) ---
 import pedidosRoutes from './src/routes/pedidosRoutes.js';
 import equipeRoutes from './src/routes/equipeRoutes.js';
+import { resolverRestaurante } from './src/middleware/restaurante.js';
 
 // --- DESLIGADAS de propósito ---
 // postCriarPrato: a rota não exige login. Volta na etapa do painel de pratos, protegida.
@@ -68,6 +69,12 @@ app.use(cookieParser());
 // Limites específicos (precisam vir depois do express.json, porque o de login lê o e-mail do corpo)
 app.use('/api/usuario/login', limiteLoginIp, limiteLoginEmail);
 app.post('/api/usuario', limiteCadastro);
+
+// Rotas públicas: o restaurante vem do cabeçalho X-Restaurante. Resolvido aqui, uma vez só,
+// para nenhuma rota depender de lembrar de chamar o resolverRestaurante.
+app.use('/api/cardapio', resolverRestaurante);
+app.use('/api/usuario', resolverRestaurante);
+app.use('/api/pedidos/mesa', resolverRestaurante); // cliente na mesa (sem login)
 
 app.use('/api', listRouter);
 app.use('/api', postCadastro);
