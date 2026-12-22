@@ -10,7 +10,4 @@ const router = express.Router();
 router.get('/equipe', autenticar, exigirPapel('admin'), listarEquipe);
 router.post('/equipe', autenticar, exigirPapel('admin'), criarMembro);
 
-// Quem sou eu: as telas usam para conferir se a sessão ainda vale e qual é a função hoje
-router.get('/eu', autenticar, (req, res) => res.json({ usuario: req.usuario }));
-
 export default router;
