@@ -16,7 +16,11 @@ export async function autenticar(req, res, next) {
     } catch {
         return res.status(401).json({ message: 'Sessão expirada. Faça login novamente.' });
     }
-    if (!Number.isInteger(dados.id) || !Number.isInteger(dados.restaurante_id)) {
+
+    const userId = Number(dados.id);
+    const restauranteId = Number(dados.restaurante_id);
+
+    if (!Number.isInteger(userId) || !Number.isInteger(restauranteId)) {
         return res.status(401).json({ message: 'Sessão expirada. Faça login novamente.' });
     }
 
@@ -30,7 +34,7 @@ export async function autenticar(req, res, next) {
                FROM public.clientes c
                JOIN public.restaurantes r ON r.id = c.restaurante_id AND r.ativo
               WHERE c.id = $1 AND c.restaurante_id = $2`,
-            [dados.id, dados.restaurante_id]
+            [userId, restauranteId]
         );
 
         if (rows.length === 0) {
