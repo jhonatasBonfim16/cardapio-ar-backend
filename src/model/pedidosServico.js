@@ -7,7 +7,7 @@ export const MAX_QUANTIDADE = 20;
 
 // O que o CLIENTE lê na tela de acompanhamento
 export const TEXTO_STATUS = {
-    aguardando_confirmacao: 'Aguardando o garçom confirmar',
+    aguardando_confirmacao: 'Aguardando confirmação da equipe',
     enviado: 'Pedido enviado para a cozinha',
     recebido: 'Pedido recebido',
     em_preparo: 'Em preparação',
