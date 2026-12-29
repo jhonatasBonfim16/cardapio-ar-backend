@@ -8,6 +8,8 @@ import {
 import {
     criarPedidoMesa, acompanharPedidoMesa, criarPedidoDelivery, statusDoPedido,
 } from '../controllers/pedidosController.js';
+import { criarChamado, statusDoChamado, listarChamados, mudarChamado } from '../controllers/chamadosController.js';
+import { listarContas, encerrarConta } from '../controllers/caixaController.js';
 import { listarPedidosPainel, mudarStatusPedido, anotarPedidoMesa } from '../controllers/painelController.js';
 
 const router = express.Router();
@@ -25,5 +27,15 @@ const EQUIPE = ['garcom', 'cozinha', 'caixa', 'admin'];
 router.get('/painel/pedidos', autenticar, exigirPapel(...EQUIPE), limitePainel, listarPedidosPainel);
 router.patch('/painel/pedidos/:id/status', autenticar, exigirPapel(...EQUIPE), limitePainel, mudarStatusPedido);
 router.post('/painel/pedidos/mesa', autenticar, exigirPapel('garcom', 'admin'), limitePainel, anotarPedidoMesa);
+
+// Chamar garçom (cliente na mesa, sem login) e a fila dos garçons
+router.post('/chamados', limiteMesaIp, limiteMesaAparelho, criarChamado);
+router.get('/chamados/:id', limiteMesaIp, limiteStatusMesa, statusDoChamado);
+router.get('/painel/chamados', autenticar, exigirPapel('garcom', 'admin'), limitePainel, listarChamados);
+router.patch('/painel/chamados/:id', autenticar, exigirPapel('garcom', 'admin'), limitePainel, mudarChamado);
+
+// Caixa: contas das mesas abertas
+router.get('/painel/contas', autenticar, exigirPapel('caixa', 'admin'), limitePainel, listarContas);
+router.post('/painel/contas/:id/encerrar', autenticar, exigirPapel('caixa', 'admin'), limitePainel, encerrarConta);
 
 export default router;

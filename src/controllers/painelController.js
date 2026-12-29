@@ -10,7 +10,7 @@ const STATUS_ATIVOS = ['aguardando_confirmacao', 'enviado', 'recebido', 'em_prep
 
 // O que cada tela enxerga
 const STATUS_VISIVEIS = {
-    garcom: STATUS_ATIVOS,
+    garcom: ['aguardando_confirmacao'], // a cozinha é só da cozinha
     cozinha: ['enviado', 'recebido', 'em_preparo'],
     caixa: ['aguardando_pagamento'],
     admin: STATUS_ATIVOS,
@@ -20,10 +20,10 @@ const STATUS_VISIVEIS = {
 // status atual -> novo status -> quem pode fazer. Dono e admin podem tudo o que está na tabela.
 const TRANSICOES = {
     aguardando_confirmacao: { enviado: ['garcom'], cancelado: ['garcom'] },
-    enviado:                { recebido: ['cozinha'], cancelado: ['cozinha', 'garcom'] },
-    recebido:               { em_preparo: ['cozinha'], cancelado: ['cozinha', 'garcom'] },
-    em_preparo:             { aguardando_pagamento: ['cozinha'], cancelado: ['cozinha', 'garcom'] },
-    aguardando_pagamento:   { pago: ['caixa'], cancelado: ['garcom', 'caixa'] },
+    enviado:                { recebido: ['cozinha'], cancelado: ['cozinha'] },
+    recebido:               { em_preparo: ['cozinha'], cancelado: ['cozinha'] },
+    em_preparo:             { aguardando_pagamento: ['cozinha'], cancelado: ['cozinha'] },
+    aguardando_pagamento:   { pago: ['caixa'], cancelado: ['caixa'] },
 };
 const SUPER = ['dono', 'admin'];
 

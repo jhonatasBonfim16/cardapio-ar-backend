@@ -18,6 +18,7 @@ import postLogin from './src/routes/loginRouter.js';
 // --- Pedidos (preço calculado no servidor, exige login) ---
 import pedidosRoutes from './src/routes/pedidosRoutes.js';
 import equipeRoutes from './src/routes/equipeRoutes.js';
+import adminRoutes from './src/routes/adminRoutes.js';
 import { resolverRestaurante } from './src/middleware/restaurante.js';
 
 // --- DESLIGADAS de propósito ---
@@ -75,12 +76,14 @@ app.post('/api/usuario', limiteCadastro);
 app.use('/api/cardapio', resolverRestaurante);
 app.use('/api/usuario', resolverRestaurante);
 app.use('/api/pedidos/mesa', resolverRestaurante); // cliente na mesa (sem login)
+app.use('/api/chamados', resolverRestaurante);
 
 app.use('/api', listRouter);
 app.use('/api', postCadastro);
 app.use('/api', postLogin);
 app.use('/api', pedidosRoutes);
 app.use('/api', equipeRoutes);
+app.use('/api', adminRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ message: 'Rota não encontrada.' });
