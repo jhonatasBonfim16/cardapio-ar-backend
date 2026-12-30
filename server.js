@@ -19,6 +19,7 @@ import postLogin from './src/routes/loginRouter.js';
 import pedidosRoutes from './src/routes/pedidosRoutes.js';
 import equipeRoutes from './src/routes/equipeRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
+import chamadosRoutes from './src/routes/chamadosRoutes.js';
 import { resolverRestaurante } from './src/middleware/restaurante.js';
 
 // --- DESLIGADAS de propósito ---
@@ -84,6 +85,7 @@ app.use('/api', postLogin);
 app.use('/api', pedidosRoutes);
 app.use('/api', equipeRoutes);
 app.use('/api', adminRoutes);
+app.use('/api', chamadosRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ message: 'Rota não encontrada.' });
