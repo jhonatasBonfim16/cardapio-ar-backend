@@ -31,7 +31,8 @@ async function buscarRestaurante(slug) {
 export async function resolverRestaurante(req, res, next) {
     // RESTAURANTE_PADRAO: transição, para o front antigo (que não envia o cabeçalho) continuar
     // funcionando. Remova esta variável quando o front novo estiver no ar.
-   const slug = String(req.get('X-Restaurante')).toLowerCase();
+   const slug = (req.get('X-Restaurante') ?? '').trim().toLowerCase();
+
 
     if (!FORMATO_SLUG.test(slug)) {
         return res.status(400).json({ message: 'Restaurante não informado.' });
