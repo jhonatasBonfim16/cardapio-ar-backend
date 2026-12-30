@@ -4,20 +4,21 @@ import {
     criarChamado,
     statusDoChamado,
     listarChamados,
-    mudarChamado
+    mudarChamado,
 } from '../controllers/chamadosController.js';
-import { autenticar, exigirPapel } from '../middlewares/authMiddleware.js';
+import { autenticar } from '../middleware/autenticar.js';
+import { exigirPapel } from '../middleware/exigirPapel.js';
 
 const router = express.Router();
 
-// Rotas públicas (cliente na mesa com QR Code)
+// Rotas públicas (cliente na mesa via QR Code — restaurante resolvido no server.js)
 router.post('/chamados', criarChamado);
 router.get('/chamados/:id', statusDoChamado);
 
-// Rotas protegidas (equipe no painel)
-const EQUIPE_SALAO = ['garcom', 'gerente', 'dono', 'admin'];
+// Rotas protegidas (equipe do painel)
+const EQUIPE_CHAMADOS = ['garcom', 'gerente', 'admin'];
 
-router.get('/painel/chamados', autenticar, exigirPapel(...EQUIPE_SALAO), listarChamados);
-router.patch('/painel/chamados/:id', autenticar, exigirPapel(...EQUIPE_SALAO), mudarChamado);
+router.get('/painel/chamados', autenticar, exigirPapel(...EQUIPE_CHAMADOS), listarChamados);
+router.patch('/painel/chamados/:id', autenticar, exigirPapel(...EQUIPE_CHAMADOS), mudarChamado);
 
 export default router;
