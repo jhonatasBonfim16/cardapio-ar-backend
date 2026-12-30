@@ -1,6 +1,5 @@
 import pg from 'pg';
-import 'dotenv/config'
-
+import 'dotenv/config';
 
 const { Pool } = pg;
 
@@ -12,6 +11,17 @@ if (!connectionString) {
 
 const pool = new Pool({
   connectionString: connectionString,
+  max: 3, // Limita a 3 conexões simultâneas para economizar RAM no Supabase
+  idleTimeoutMillis: 10000, // Fecha conexões inativas após 10 segundos
+  connectionTimeoutMillis: 5000, // Evita que requisições fiquem travadas esperando conexão
+  ssl: {
+    rejectUnauthorized: false // Necessário para conexões externas seguras no Supabase
+  }
+});
+
+// Evita que o Node.js quebre caso uma conexão ociosa caia no Supabase
+pool.on('error', (err) => {
+  console.error('⚠️ Erro inesperado em cliente ocioso do PostgreSQL:', err.message);
 });
 
 // Teste inicial silencioso para garantir que a conexão com o Postgres está funcionando
