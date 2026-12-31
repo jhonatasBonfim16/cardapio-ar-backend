@@ -2,7 +2,7 @@
 // Limites de requisição por rota.
 // Atenção: num restaurante todos os clientes saem pelo MESMO IP (o Wi-Fi do local),
 // então limites por IP precisam ser folgados. Onde dá, o limite é por e-mail ou por usuário.
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 const base = { standardHeaders: true, legacyHeaders: false };
 const aviso = (texto) => ({ message: texto }); // o front lê response.message
@@ -81,6 +81,15 @@ export const limiteStatusMesa = rateLimit({
     message: aviso('Muitas consultas. Aguarde um instante.'),
 });
 
+// Envio de fotos e modelos (pesado): poucos por vez, por pessoa logada
+export const limiteUpload = rateLimit({
+    ...base,
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    keyGenerator: idDoUsuario,
+    message: aviso('Muitos envios seguidos. Aguarde alguns minutos.'),
+});
+
 // Telas da equipe (atualizam sozinhas a cada poucos segundos), por pessoa logada
 export const limitePainel = rateLimit({
     ...base,
@@ -99,15 +108,15 @@ export const limiteStatus = rateLimit({
     message: aviso('Muitas consultas. Aguarde um instante.'),
 });
 
-// Adicione junto aos demais limitadores em src/middleware/limites.js
+// Chamados de mesa: limite por IP normalizado (IPv4/IPv6) + número da mesa
 export const limiteChamados = rateLimit({
+    ...base,
     windowMs: 10 * 60 * 1000, // janela de 10 minutos
     max: 6, // máximo de 6 tentativas de chamado a cada 10 min por IP/mesa
-    standardHeaders: true,
-    legacyHeaders: false,
     keyGenerator: (req) => {
         const mesa = Number(req.body?.mesa) || 'sem-mesa';
-        return `${req.ip}:${mesa}`;
+        const ip = ipKeyGenerator(req.ip ?? '');
+        return `${ip}:${mesa}`;
     },
-    message: { message: 'Muitos chamados seguidos desta mesa. Aguarde alguns minutos.' },
+    message: aviso('Muitos chamados seguidos desta mesa. Aguarde alguns minutos.'),
 });

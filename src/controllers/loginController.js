@@ -5,9 +5,19 @@ import jwt from 'jsonwebtoken';
 import pool from '../model/db.js';
 import { bloqueioAtivo } from '../model/regras.js';
 
-// Usado quando o e-mail não existe, para a resposta demorar o mesmo tempo
-// e não revelar quais e-mails têm conta.
 const HASH_FALSO = bcrypt.hashSync('senha-falsa-para-igualar-o-tempo', 10);
+export const NOME_COOKIE_SESSAO = process.env.COOKIE_SESSAO || 'painel_token';
+export const IS_PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+
+export function opcoesCookieSessao(maxAge) {
+    return {
+        httpOnly: true,
+        secure: IS_PROD,
+        sameSite: IS_PROD ? 'none' : 'lax',
+        path: '/',
+        ...(typeof maxAge === 'number' ? { maxAge } : {}),
+    };
+}
 
 const loginUsuario = async (req, res) => {
     const email = String(req.body?.email ?? '').trim().toLowerCase();
@@ -36,16 +46,21 @@ const loginUsuario = async (req, res) => {
         }
 
         // Cliente fica conectado por mais tempo; equipe e dono, só por um turno.
-        const validade = usuario.papel === 'cliente' ? '7d' : '12h';
+        const ehCliente = usuario.papel === 'cliente';
+        const validade = ehCliente ? '7d' : '12h';
+        const maxAge = (ehCliente ? 7 * 24 : 12) * 60 * 60 * 1000;
+
         const token = jwt.sign(
             { id: usuario.id, restaurante_id: req.restaurante.id },
             process.env.JWT_SECRET,
             { expiresIn: validade, algorithm: 'HS256' }
         );
 
+        res.cookie(NOME_COOKIE_SESSAO, token, opcoesCookieSessao(maxAge));
+        res.set('Cache-Control', 'no-store');
+
         return res.status(200).json({
             message: 'Login realizado com sucesso!',
-            token,
             usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, papel: usuario.papel },
             restaurante: { slug: req.restaurante.slug, nome: req.restaurante.nome },
         });

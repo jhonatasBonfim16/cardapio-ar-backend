@@ -22,10 +22,19 @@ const receber = (req, res, next) => enviarArquivos(req, res, (erro) => {
     return res.status(grande ? 413 : 400).json({ message: grande ? 'Arquivo grande demais.' : 'Envio inválido.' });
 });
 
+function exigirIdPositivo(req, res, next) {
+    const bruto = String(req.params.id ?? '').trim();
+    if (!/^[1-9]\d*$/.test(bruto)) {
+        return res.status(400).json({ message: 'ID de prato inválido.' });
+    }
+    req.pratoId = Number(bruto);
+    return next();
+}
+
 router.get('/dono/pratos', ...so, listarPratos);
 router.post('/dono/pratos', ...so, limiteUpload, receber, criarPrato);
-router.put('/dono/pratos/:id', ...so, limiteUpload, receber, editarPrato);
-router.patch('/dono/pratos/:id/ativo', ...so, alternarAtivo);
-router.delete('/dono/pratos/:id', ...so, apagarPrato);
+router.put('/dono/pratos/:id', ...so, exigirIdPositivo, limiteUpload, receber, editarPrato);
+router.patch('/dono/pratos/:id/ativo', ...so, exigirIdPositivo, alternarAtivo);
+router.delete('/dono/pratos/:id', ...so, exigirIdPositivo, apagarPrato);
 
 export default router;

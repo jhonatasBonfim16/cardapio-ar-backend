@@ -15,6 +15,7 @@ import {
 import listRouter from './src/routes/api.js';
 import postCadastro from './src/routes/cadastroRouter.js';
 import postLogin from './src/routes/loginRouter.js';
+import donoRoutes from './src/routes/donoRoutes.js';
 
 // --- Pedidos (preço calculado no servidor, exige login) ---
 import pedidosRoutes from './src/routes/pedidosRoutes.js';
@@ -22,6 +23,7 @@ import equipeRoutes from './src/routes/equipeRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
 import chamadosRoutes from './src/routes/chamadosRoutes.js';
 import { resolverRestaurante } from './src/middleware/restaurante.js';
+import { verificarOrigem } from './src/middleware/verificarOrigem.js';
 
 // --- DESLIGADAS de propósito ---
 // postCriarPrato: a rota não exige login. Volta na etapa do painel de pratos, protegida.
@@ -48,16 +50,19 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 // Para liberar outros endereços (ex.: previews da Vercel), defina CORS_ORIGENS separando por vírgula.
 const origensPermitidas = (process.env.CORS_ORIGENS ?? 'https://cardapio-ar-frontend.vercel.app')
     .split(',')
-    .map(o => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, '').toLowerCase())
     .filter(Boolean);
 
 app.use(cors({
     origin(origem, callback) {
         // Sem "origem" = chamadas de servidor ou ferramentas (curl, Postman): permitidas
-        if (!origem || origensPermitidas.includes(origem)) return callback(null, true);
+        if (!origem) return callback(null, true);
+        const normalizada = origem.trim().replace(/\/+$/, '').toLowerCase();
+        if (origensPermitidas.includes(normalizada)) return callback(null, true);
         return callback(null, false);
     },
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Restaurante'],
     maxAge: 600,
 }));
@@ -68,6 +73,7 @@ app.get('/saude', (req, res) => res.json({ ok: true }));
 app.use(limiteGeral);
 app.use(express.json({ limit: '20kb' }));
 app.use(cookieParser());
+app.use(verificarOrigem);
 
 // Limites específicos (precisam vir depois do express.json, porque leem dados do corpo)
 app.use('/api/usuario/login', limiteLoginIp, limiteLoginEmail);
@@ -84,6 +90,7 @@ app.use('/api/chamados', resolverRestaurante);
 app.use('/api', listRouter);
 app.use('/api', postCadastro);
 app.use('/api', postLogin);
+app.use('/api', donoRoutes);
 app.use('/api', pedidosRoutes);
 app.use('/api', equipeRoutes);
 app.use('/api', adminRoutes);
