@@ -98,3 +98,16 @@ export const limiteStatus = rateLimit({
     keyGenerator: idDoUsuario,
     message: aviso('Muitas consultas. Aguarde um instante.'),
 });
+
+// Adicione junto aos demais limitadores em src/middleware/limites.js
+export const limiteChamados = rateLimit({
+    windowMs: 10 * 60 * 1000, // janela de 10 minutos
+    max: 6, // máximo de 6 tentativas de chamado a cada 10 min por IP/mesa
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+        const mesa = Number(req.body?.mesa) || 'sem-mesa';
+        return `${req.ip}:${mesa}`;
+    },
+    message: { message: 'Muitos chamados seguidos desta mesa. Aguarde alguns minutos.' },
+});

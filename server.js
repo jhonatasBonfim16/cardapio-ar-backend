@@ -9,6 +9,7 @@ import {
     limiteLoginIp,
     limiteLoginEmail,
     limiteCadastro,
+    limiteChamados,
 } from './src/middleware/limites.js';
 
 import listRouter from './src/routes/api.js';
@@ -68,9 +69,10 @@ app.use(limiteGeral);
 app.use(express.json({ limit: '20kb' }));
 app.use(cookieParser());
 
-// Limites específicos (precisam vir depois do express.json, porque o de login lê o e-mail do corpo)
+// Limites específicos (precisam vir depois do express.json, porque leem dados do corpo)
 app.use('/api/usuario/login', limiteLoginIp, limiteLoginEmail);
 app.post('/api/usuario', limiteCadastro);
+app.post('/api/chamados', limiteChamados);
 
 // Rotas públicas: o restaurante vem do cabeçalho X-Restaurante. Resolvido aqui, uma vez só,
 // para nenhuma rota depender de lembrar de chamar o resolverRestaurante.
