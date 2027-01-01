@@ -1,31 +1,12 @@
 // src/middleware/autenticar.js
-// Exige login. Lê primeiro o cookie HttpOnly (painel_token) e faz fallback para Bearer.
-// O papel e o bloqueio são lidos do banco a cada requisição: rebaixar ou bloquear vale na hora.
+// Exige login. O token só diz QUEM é (id) e DE QUE RESTAURANTE. O papel (garçom, dono...)
+// e o bloqueio são lidos do banco a cada requisição: rebaixar ou bloquear alguém vale na hora.
 import jwt from 'jsonwebtoken';
 import pool from '../model/db.js';
 
-const NOME_COOKIE = process.env.COOKIE_SESSAO || 'painel_token';
-
-function extrairToken(req) {
-    const cookieToken = req.cookies?.[NOME_COOKIE];
-    if (typeof cookieToken === 'string' && cookieToken.trim()) {
-        return cookieToken.trim();
-    }
-
-    const auth = String(req.headers.authorization ?? '').trim();
-    if (!auth) return null;
-
-    const [tipo, token] = auth.split(/\s+/);
-    if (tipo?.toLowerCase() === 'bearer' && token) {
-        return token.trim();
-    }
-
-    return null;
-}
-
 export async function autenticar(req, res, next) {
-    const token = extrairToken(req);
-    if (!token) {
+    const [tipo, token] = (req.headers.authorization ?? '').split(' ');
+    if (tipo !== 'Bearer' || !token) {
         return res.status(401).json({ message: 'Faça login para continuar.' });
     }
 
@@ -36,10 +17,10 @@ export async function autenticar(req, res, next) {
         return res.status(401).json({ message: 'Sessão expirada. Faça login novamente.' });
     }
 
-    const userId = Number(dados.id ?? dados.sub);
+    const userId = Number(dados.id);
     const restauranteId = Number(dados.restaurante_id);
 
-    if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(restauranteId) || restauranteId <= 0) {
+    if (!Number.isInteger(userId) || !Number.isInteger(restauranteId)) {
         return res.status(401).json({ message: 'Sessão expirada. Faça login novamente.' });
     }
 
